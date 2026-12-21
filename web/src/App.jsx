@@ -1,3 +1,4 @@
+import MarcDeveloper from './MarcDeveloper.jsx';
 import { useState, useEffect, useRef, createContext, useContext, useMemo } from 'react';
 import { Routes, Route, NavLink, Link, Navigate, Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LayoutDashboard, Car, CalendarCheck, Sparkles, UserCircle, LogOut, MessageSquare, Menu, X, Filter, ChevronLeft, ChevronRight, ArrowLeft, Check, AlertCircle, Send, User, Loader2, Wrench, Clock, TrendingDown, Gauge, Mail, Phone, MapPin, ArrowUp, ArrowDown, RotateCcw, Gift } from 'lucide-react';
@@ -665,6 +666,7 @@ const SUGGESTIONS = [
 ];
 
 function Concierge() {
+  const [mode, setMode] = useState('concierge');
   const { member, refreshSubscription } = useAuth();
   const displayName = member ? (member.preferred_name || member.first_name) : '';
   const [messages, setMessages] = useState([{ role: 'assistant', content: `Good day${displayName ? ', ' + displayName : ''}. I'm MARC, your Freedom Supercars concierge. I can help you browse the fleet, check availability, quote a reservation, or answer questions about your membership. What can I do for you today?` }]);
@@ -719,6 +721,11 @@ function Concierge() {
   return (
     <>
       <PageHeader title="MARC" subtitle="Member Assistance & Reservation Concierge" />
+      <div className="flex flex-wrap gap-2 mb-4" aria-label="MARC capabilities">
+        <button className={mode === 'concierge' ? 'btn-primary' : 'btn-secondary'} onClick={() => setMode('concierge')}>Concierge</button>
+        <button className={mode === 'developer' ? 'btn-primary' : 'btn-secondary'} onClick={() => setMode('developer')}>Owner development</button>
+      </div>
+      {mode === 'developer' ? <MarcDeveloper /> : (
       <div className="card-luxe overflow-hidden flex flex-col" style={{ height: 'calc(100vh - 250px)', minHeight: 500 }}>
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {messages.map((m, i) => {
@@ -794,6 +801,7 @@ function Concierge() {
           <button type="submit" className="btn-primary" disabled={!input.trim() || sending}><Send className="w-4 h-4" /></button>
         </form>
       </div>
+      )}
     </>
   );
 }

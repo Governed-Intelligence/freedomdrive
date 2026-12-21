@@ -10,6 +10,8 @@ WORKDIR /app
 
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev --no-audit --no-fund
+# Pinned external runtime; no private source is vendored into this repository.
+RUN npm install --ignore-scripts --omit=dev --no-save --package-lock=false --no-audit --no-fund https://github.com/cosudm/igl/archive/63fad02542658a63433571ef1dbcd98b587ccc28.tar.gz
 
 # ---- Stage 2: build / verify -----------------------------------------------
 FROM node:20.18-bookworm-slim AS build

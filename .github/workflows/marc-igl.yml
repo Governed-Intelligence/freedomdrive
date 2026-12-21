@@ -1,0 +1,35 @@
+name: MARC IGL validation
+on:
+  push:
+    branches: [igl/marc-governed-workspace]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install API and pinned IGL runtime
+        working-directory: api
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund https://github.com/cosudm/igl/archive/63fad02542658a63433571ef1dbcd98b587ccc28.tar.gz
+      - name: Verify identity and IGL admission
+        working-directory: api
+        run: node --test test/marc-governance.test.js
+      - name: Check API syntax
+        working-directory: api
+        run: find src -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Build existing FreedomDRIVE with MARC workbench
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freedomdrive-igl-web
+          path: web/dist/
