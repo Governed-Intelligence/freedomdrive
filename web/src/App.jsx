@@ -127,9 +127,27 @@ function SignIn() {
   const { signInAs } = useAuth();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [selectedMember, setSelectedMember] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    api.listMembers({ status: 'active', limit: 50 }).then((d) => { setMembers(d.members || []); setLoading(false); }).catch(() => setLoading(false));
-  }, []);
+    let active = true;
+    setLoading(true);
+    setLoadError(false);
+    setSelectedMember('');
+    api.listMembers({ status: 'active', limit: 50 })
+      .then((d) => { if (active) setMembers(d.members || []); })
+      .catch(() => { if (active) { setMembers([]); setLoadError(true); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (selectedMember && !loading && !loadError) signInAs(selectedMember);
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-cream-100 p-6">
       <div className="card-luxe w-full max-w-md p-10">
@@ -138,15 +156,27 @@ function SignIn() {
           <h1 className="text-3xl font-display font-semibold text-slate-900">Freedom Supercars</h1>
           <p className="text-slate-600 text-sm mt-1">Member Portal</p>
         </div>
-        <div className="label">Sign in as</div>
-        {loading ? <div className="text-slate-500 text-sm py-4">Loading members...</div>
-          : members.length === 0 ? <div className="text-slate-500 text-sm py-4">No members yet. Run the seed script first.</div>
-          : <select className="input mb-4" defaultValue="" onChange={(e) => e.target.value && signInAs(e.target.value)}>
+        {loading ? (
+          <div role="status" className="flex items-center gap-2 text-slate-500 text-sm py-4"><Spinner className="w-4 h-4" /> Loading members…</div>
+        ) : loadError ? (
+          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+            <p className="text-sm font-medium text-rose-900">Unable to load members</p>
+            <p className="text-sm text-rose-700 mt-1">Check your connection and try again.</p>
+            <button className="btn-secondary mt-3" type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </div>
+        ) : members.length === 0 ? (
+          <div role="status" className="text-slate-500 text-sm py-4">No active members are available in this environment.</div>
+        ) : (
+          <form onSubmit={submit}>
+            <label className="label" htmlFor="sign-in-member">Choose your member profile</label>
+            <select id="sign-in-member" className="input mb-4" value={selectedMember} onChange={(e) => setSelectedMember(e.target.value)}>
               <option value="" disabled>— Select a member —</option>
               {members.map((m) => <option key={m.id} value={m.id}>{m.first_name} {m.last_name} ({m.member_number})</option>)}
             </select>
-        }
-        <p className="text-xs text-slate-500 text-center mt-6">Mock auth for demo. Production wires this to Firebase Auth.</p>
+            <button className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed" disabled={!selectedMember} type="submit">Continue</button>
+          </form>
+        )}
+        <p className="text-xs text-slate-500 text-center mt-6">Development sign-in only. Not for production authentication.</p>
       </div>
     </div>
   );
