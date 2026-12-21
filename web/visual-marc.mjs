@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, access } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1800,height:1060},deviceScaleFactor:1});
 const id='00000000-0000-4000-8000-000000000001';
@@ -33,11 +34,22 @@ await page.route('**/v1/**',async route=>{
   else data={};
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
 });
-await page.route('https://visual-preview.example.test/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body style="margin:0;padding:36px;background:#faf8f5;color:#171b24;font:16px system-ui"><p style="text-transform:uppercase;color:#8b1e1e;font-size:11px;letter-spacing:2px">Isolated preview · example content</p><h1 style="font-family:Georgia;font-weight:normal">Welcome, Mark</h1><p style="color:#64748b">Your garage, your schedule.</p><section style="background:white;padding:24px;border-radius:12px;border:1px solid #e2e8f0;margin:28px 0"><h2 style="font-family:Georgia;font-size:22px">Upcoming reservations</h2><p>You have no upcoming reservations.</p><button style="background:#8b1e1e;color:white;border:0;border-radius:6px;padding:12px">Browse fleet</button></section><section style="background:white;padding:24px;border-radius:12px;border:1px solid #e2e8f0"><h2 style="font-family:Georgia;font-size:22px">Membership summary</h2><p>Staging preview only · no member data</p></section></body></html>'}));
+// Render the same actual built FreedomDRIVE app on a private test origin.
+// No new dashboard markup or CSS: the inner preview uses the existing application.
+await page.route('https://visual-preview.example.test/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path.startsWith('/v1/'))return route.fallback();
+  const root=resolve('dist');
+  let file=resolve(root,'.'+path);
+  if(file!==root&&!file.startsWith(root+sep))return route.abort();
+  try{if(file===root)throw Error('index');await access(file);}catch{file=resolve(root,'index.html');}
+  return route.fulfill({status:200,path:file});
+});
 page.on('dialog',d=>d.accept());
 await page.goto('http://localhost:4173/concierge');
 await page.getByRole('button',{name:'Owner development',exact:true}).click();
 await page.getByText('Verify owner identity',{exact:true}).waitFor();
+await page.getByRole('button',{name:'Sign in with Google (visual test)'}).waitFor();
 await page.screenshot({path:'../docs/marc-visual-review/01-owner-verification.png',fullPage:true});
 await page.getByRole('button',{name:'Sign in with Google (visual test)'}).click();
 await page.getByRole('button',{name:'Start cloud workspace'}).click();
